@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-Quick-start script — generates a sample cover image.
+Quick-start demo — generates sample cover images.
 Run `python generate.py` to see it in action.
 """
 
 from generator import CoverGenerator
 
-# Template A: 庄重封面
+# Template A: Cinematic cover
 gen = CoverGenerator("template_a", scheme="deep_purple")
-gen.set_title("开 源 项 目")
-gen.set_subtitle("PIL 本 地 生 成")
-gen.set_brand("OPENSOURCE DEMO  ·  Local Image Generator")
+gen.set_title("OPEN SOURCE PROJECT")
+gen.set_subtitle("PIL Local Render")
+gen.set_brand("OPENSOURCE DEMO  |  Local Image Generator")
 gen.save("sample_cover.png")
-print("✅ sample_cover.png")
+print("Done: sample_cover.png")
 
-# Template B: 科技感封面
+# Template B: Tech-style cover
 gen2 = CoverGenerator("template_b", scheme="tech_blue")
-gen2.set_title("科 技 周 刊")
+gen2.set_title("TECH WEEKLY")
 gen2.save("sample_tech.png")
-print("✅ sample_tech.png")
+print("Done: sample_tech.png")

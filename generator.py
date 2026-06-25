@@ -1,7 +1,8 @@
 """
-Local Image Generator — Pure PIL/Pillow canvas + text + decoration.
-Zero API calls. Zero cost.
+Local Image Generator — Pure PIL/Pillow canvas rendering.
+Zero API calls. Zero cost. Zero latency.
 
+Generates cover images, banners, and text cards entirely offline.
 License: AGPL-3.0
 """
 
@@ -13,9 +14,10 @@ import os
 # ── Font Discovery ────────────────────────────────────────────
 
 def _find_font():
-    """Find Noto Sans SC font across platforms."""
+    """Find a suitable CJK-capable font across platforms.
+    Prefers Noto Sans SC (SIL Open Font License)."""
     candidates = [
-        # Windows (WSL)
+        # Windows
         "/mnt/c/Windows/Fonts/NotoSansSC-VF.ttf",
         # Linux
         "/usr/share/fonts/opentype/noto/NotoSansSC-VF.ttf",
@@ -23,12 +25,11 @@ def _find_font():
         "/usr/share/fonts/truetype/noto/NotoSansSC-VF.ttf",
         # macOS
         "/System/Library/Fonts/NotoSansSC-VF.ttf",
-        # Fallback: any Noto Sans CJK
     ]
     for path in candidates:
         if os.path.exists(path):
             return path
-    # Last resort: search common font dirs
+    # Fallback: search common font directories
     import glob
     for pattern in [
         "/usr/share/fonts/**/NotoSans*SC*.ttf",
@@ -44,7 +45,11 @@ FONT_PATH = _find_font()
 
 if FONT_PATH is None:
     import sys
-    print("⚠️  Noto Sans SC not found. Install it or set FONT_PATH manually.", file=sys.stderr)
+    print(
+        "WARNING: Noto Sans SC not found. "
+        "Install it or set FONT_PATH environment variable.",
+        file=sys.stderr,
+    )
 
 
 # ── Color Schemes ─────────────────────────────────────────────
@@ -89,7 +94,17 @@ SCHEMES = {
 # ── Generator Class ───────────────────────────────────────────
 
 class CoverGenerator:
-    """Generate cover images with PIL/Pillow."""
+    """Generate cover images with PIL/Pillow.
+
+    Parameters
+    ----------
+    template : str
+        "template_a" for cinematic cover, "template_b" for tech-style.
+    size : tuple
+        (width, height) in pixels.
+    scheme : str
+        Color scheme key from SCHEMES dict.
+    """
 
     def __init__(self, template="template_a", size=(1920, 1080), scheme="deep_purple"):
         self.W, self.H = size
@@ -124,7 +139,7 @@ class CoverGenerator:
         img.save(path)
         return path
 
-    # ── Template A: 庄重封面 ──
+    # ── Template A: Cinematic Cover ──
 
     def _render_template_a(self):
         s = self.scheme
@@ -133,7 +148,7 @@ class CoverGenerator:
         img = Image.new("RGB", (self.W, self.H), s["bg"])
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # 聚光背景
+        # Radial glow background
         for r in range(900, 0, -2):
             a = int((r / 900) * 18)
             draw.ellipse(
@@ -141,29 +156,29 @@ class CoverGenerator:
                 fill=(*s["glow"], a),
             )
 
-        # 装饰横线
+        # Decorative horizontal lines
         draw.rectangle([cx - 300, 280, cx + 300, 281], fill=(*s["line"], 120))
         draw.rectangle([cx - 200, 780, cx + 200, 783], fill=(*s["line"], 180))
 
-        title = self._title or "标 题"
-        subtitle = self._subtitle or "副 标 题"
+        title = self._title or "TITLE"
+        subtitle = self._subtitle or "SUBTITLE"
         brand = self._brand or "YOUR BRAND"
 
-        # 主标题
+        # Main title
         font_title = ImageFont.truetype(FONT_PATH, 160)
         bb = draw.textbbox((0, 0), title, font=font_title)
         x = (self.W - bb[2] + bb[0]) // 2
         draw.text((x + 2, 382), title, font=font_title, fill=(*s["title_shadow"], 255))
         draw.text((x, 380), title, font=font_title, fill=(*s["title"], 255))
 
-        # 副标题
+        # Subtitle
         font_sub = ImageFont.truetype(FONT_PATH, 64)
         bb = draw.textbbox((0, 0), subtitle, font=font_sub)
         x = (self.W - bb[2] + bb[0]) // 2
         draw.text((x + 1, 601), subtitle, font=font_sub, fill=(*s["subtitle_shadow"], 255))
         draw.text((x, 600), subtitle, font=font_sub, fill=(*s["subtitle"], 255))
 
-        # 底部品牌
+        # Bottom brand line
         font_tag = ImageFont.truetype(FONT_PATH, 28)
         bb = draw.textbbox((0, 0), brand, font=font_tag)
         draw.text(
@@ -175,26 +190,26 @@ class CoverGenerator:
 
         return img
 
-    # ── Template B: 科技感封面 ──
+    # ── Template B: Tech-Style Cover ──
 
     def _render_template_b(self):
         s = self.scheme
         img = Image.new("RGB", (self.W, self.H), s["bg"])
         draw = ImageDraw.Draw(img, "RGBA")
 
-        # 网格背景
+        # Grid background
         for y in range(0, self.H, 40):
             draw.line([(0, y), (self.W, y)], fill=(*s["glow"], 12), width=1)
         for x in range(0, self.W, 60):
             draw.line([(x, 0), (x, self.H)], fill=(*s["glow"], 8), width=1)
 
-        title = self._title or "科 技 周 刊"
+        title = self._title or "TECH WEEKLY"
         font_main = ImageFont.truetype(FONT_PATH, 140)
         bb = draw.textbbox((0, 0), title, font=font_main)
         x = (self.W - bb[2] + bb[0]) // 2
         y = self.H // 2 - 70
 
-        # 发光文字
+        # Neon glow text (layered offsets)
         for offset in [3, 2, 1]:
             draw.text(
                 (x - offset, y - offset), title, font=font_main,
@@ -202,16 +217,17 @@ class CoverGenerator:
             )
         draw.text((x, y), title, font=font_main, fill=(*s["title"], 255))
 
-        # 四角科技框（左上）
+        # Four-corner tech frames
+        # Top-left
         draw.rectangle([60, 60, 120, 64], fill=(*s["line"], 200))
         draw.rectangle([60, 60, 64, 120], fill=(*s["line"], 200))
-        # 右上
+        # Top-right
         draw.rectangle([self.W - 120, 60, self.W - 60, 64], fill=(*s["line"], 200))
         draw.rectangle([self.W - 64, 60, self.W - 60, 120], fill=(*s["line"], 200))
-        # 左下
+        # Bottom-left
         draw.rectangle([60, self.H - 64, 120, self.H - 60], fill=(*s["line"], 200))
         draw.rectangle([60, self.H - 120, 64, self.H - 60], fill=(*s["line"], 200))
-        # 右下
+        # Bottom-right
         draw.rectangle(
             [self.W - 120, self.H - 64, self.W - 60, self.H - 60],
             fill=(*s["line"], 200),
@@ -230,11 +246,17 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Local Image Generator")
-    parser.add_argument("--template", default="template_a", choices=["template_a", "template_b"])
-    parser.add_argument("--title", default="开 源 项 目")
-    parser.add_argument("--subtitle", default="PIL 本 地 生 成")
+    parser.add_argument(
+        "--template", default="template_a",
+        choices=["template_a", "template_b"],
+    )
+    parser.add_argument("--title", default="OPEN SOURCE PROJECT")
+    parser.add_argument("--subtitle", default="PIL Local Render")
     parser.add_argument("--brand", default="OPENSOURCE DEMO")
-    parser.add_argument("--scheme", default="deep_purple", choices=list(SCHEMES.keys()))
+    parser.add_argument(
+        "--scheme", default="deep_purple",
+        choices=list(SCHEMES.keys()),
+    )
     parser.add_argument("--size", default="1920x1080")
     parser.add_argument("--output", default="output.png")
 
@@ -246,4 +268,4 @@ if __name__ == "__main__":
     gen.set_subtitle(args.subtitle)
     gen.set_brand(args.brand)
     path = gen.save(args.output)
-    print(f"✅ Generated: {path}")
+    print(f"Generated: {path}")
